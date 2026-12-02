@@ -1,0 +1,90 @@
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    depends_on:
+      - app
+      - keycloak
+
+  app:
+    build:
+      context: .
+    environment:
+      # These override application.properties using relaxed binding.
+      SPRING_DATASOURCE_URL: jdbc:mysql://app-db:3306/${APP_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: https://auth.${DOMAIN}/realms/mealplanner-app
+      KEYCLOAK_PUBLIC_URL: https://auth.${DOMAIN}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework # Tells Spring to trust Caddy's X-Forwarded-* headers.
+    restart: unless-stopped
+    depends_on:
+      app-db:
+        condition: service_healthy
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.1
+    command: start --import-realm
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import # Bind mount.
+    environment:
+      KC_HOSTNAME: https://auth.${DOMAIN}
+      KC_HTTP_ENABLED: "true" # Start normally requires https, but Caddy will "intercept" https requests and send http requests to keycloak
+      KC_PROXY_HEADERS: xforwarded # Tells Keycloak to trust Caddy's X-Forwarded-* headers.
+      KC_DB: mysql # Selects the database type.
+      KC_DB_URL: jdbc:mysql://keycloak-db:3306/${KEYCLOAK_DB_NAME}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USERNAME}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin # These two lines setup a temporary admin account on keycloak's first start.
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    restart: unless-stopped
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+
+  app-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${APP_DB_NAME}
+      MYSQL_ROOT_PASSWORD: ${APP_DB_ROOT_PASSWORD}
+      MYSQL_USER: ${APP_DB_USERNAME} # Define a separate user for the app, so it won't have root access.
+      MYSQL_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - app-db-data:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${KEYCLOAK_DB_NAME}
+      MYSQL_ROOT_PASSWORD: ${KEYCLOAK_DB_ROOT_PASSWORD}
+      MYSQL_USER: ${KEYCLOAK_DB_USERNAME} # Define a separate user for keycloak, so it won't have root access.
+      MYSQL_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - keycloak-db-data:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  app-db-data:
+  keycloak-db-data:
+  caddy-data:
+  caddy-config:

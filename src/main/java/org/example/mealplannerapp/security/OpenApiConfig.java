@@ -16,8 +16,8 @@ import org.springframework.context.annotation.Configuration;
         type = SecuritySchemeType.OAUTH2,
         flows = @OAuthFlows(
                 authorizationCode = @OAuthFlow(
-                        authorizationUrl = "http://localhost:8081/realms/mealplanner-app/protocol/openid-connect/auth",
-                        tokenUrl = "http://localhost:8081/realms/mealplanner-app/protocol/openid-connect/token",
+                        authorizationUrl = "${keycloak.public-url}/realms/mealplanner-app/protocol/openid-connect/auth",
+                        tokenUrl = "${keycloak.public-url}/realms/mealplanner-app/protocol/openid-connect/token",
                         scopes = @OAuthScope(name = "openid")
                 )
         )
