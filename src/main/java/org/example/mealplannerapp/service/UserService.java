@@ -4,7 +4,9 @@ import lombok.AllArgsConstructor;
 import org.example.mealplannerapp.dto.user.UserDetailsRequest;
 import org.example.mealplannerapp.dto.user.UserDetailsResponse;
 import org.example.mealplannerapp.entity.User;
+import org.example.mealplannerapp.exception.ResourceNotFoundException;
 import org.example.mealplannerapp.mapper.UserMapper;
+import org.example.mealplannerapp.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,12 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 @AllArgsConstructor
 public class UserService {
 
+    private final UserRepository userRepository;
     private final UserMapper userMapper;
 
     @Transactional
     public UserDetailsResponse editUserDetails(
-            User user, UserDetailsRequest request
+            Long userId, UserDetailsRequest request
     ) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Requested user (id: " + userId + ") not found."));
         userMapper.update(user, request);
         return userMapper.toResponse(user);
     }

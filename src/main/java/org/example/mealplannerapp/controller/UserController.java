@@ -28,7 +28,7 @@ public class UserController {
             @Valid @RequestBody UserDetailsRequest request
     ) {
         User user = identityService.provisionFromJwt(jwt);
-        UserDetailsResponse response = userService.editUserDetails(user, request);
+        UserDetailsResponse response = userService.editUserDetails(user.getId(), request);
         return ResponseEntity.ok(response);
     }
 
