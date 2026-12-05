@@ -17,7 +17,7 @@ services:
 
   app:
     build:
-      context: .
+      context: ghcr.io/christosbodinas/mealplannerapp:latest
     environment:
       # These override application.properties using relaxed binding.
       SPRING_DATASOURCE_URL: jdbc:mysql://app-db:3306/${APP_DB_NAME}
