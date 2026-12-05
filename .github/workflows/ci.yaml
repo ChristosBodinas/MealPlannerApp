@@ -3,7 +3,7 @@ name: Continuous Integration
 on:
   push:
     branches:
-      - main
+      - main    # This workflow runs every time a commit is pushed to the main branch.
 
 permissions:
   contents: read
@@ -22,6 +22,50 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      
+
       - name: Run tests.
         run: mvn -B verify
+
+  build-and-push:
+    needs: test   # This job won't run until test is finished.
+    runs-on: ubuntu-latest
+
+    permissions: # Overrides top-level permissions just for this job.
+      contents: read
+      packages: write # Lets this job push to my account's registry.
+
+    steps:
+      - name: Check out coe.
+        uses: actions/checkout@v7
+
+      - name: Log into GitHub Container Registry.
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }} # My Github username.
+          password: ${{ secrets.GITHUB_TOKEN }} # The temporary token GitHub creates for every run.
+
+      - name: Set up Docker Buildx.
+        uses: docker/setup-buildx-action@v4
+
+      - name: Generate image tags and labels.
+        id: meta  # Gives the step a "name" that other jobs/steps can reference. (The "name:" field is only for display purposes.)
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}  # Sets the image name to "ghcr.io/<my-username>/<my-repo-name>".
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+          # The first line tags image as "latest" when the push that triggers the workflow is to the main branch.
+          # (The condition is added here merely as a safeguard in case additional triggers are added later.)
+          # The second line tags the line with a commit hash, so every image is tied to the exact commit it was built from.
+
+      - name: Build and push image.
+        uses: docker/build-push/action@v7
+        with:
+          context: .  # Relative path to the Dockerfile from which to build. (Same as in compose.yaml.)
+          push: true  # Pushes the image to GHCR after building it.
+          tags: ${{ steps.meta.outputs.tags }}  # Uses the tags and labels from the meta step.
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha  # These last two lines store Docker's build layers to GitHub's cache so future runs are faster.
+          cache-to: type=gha,mode=max
