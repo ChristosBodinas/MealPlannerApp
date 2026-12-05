@@ -1,4 +1,4 @@
-name: Continuous Integration
+name: CI/CD
 
 on:
   push:
@@ -69,3 +69,36 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha  # These last two lines store Docker's build layers to GitHub's cache so future runs are faster.
           cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: production
+      cancel-in-progress: false
+
+    steps:
+      - name: Set up SSH. # Copies private key and known hosts to the fresh ubuntu machine.
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy to server.
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}}
+          SSH_HOST: ${{ secrets.SSH_HOST }}}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$SSH_USER@SSH_HOST" << 'EOF'
+            set -e
+            cd /home/chrisb/MealPlannerApp
+            git pull
+            docker compose pull app
+            docker compose up -d
+            docker image prune -f
+          EOF
