@@ -61,7 +61,7 @@ jobs:
           # The second line tags the line with a commit hash, so every image is tied to the exact commit it was built from.
 
       - name: Build and push image.
-        uses: docker/build-push/action@v7
+        uses: docker/build-push-action@v7
         with:
           context: .  # Relative path to the Dockerfile from which to build. (Same as in compose.yaml.)
           push: true  # Pushes the image to GHCR after building it.
