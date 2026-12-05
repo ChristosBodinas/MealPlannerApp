@@ -16,8 +16,8 @@ services:
       - keycloak
 
   app:
-    build:
-      context: ghcr.io/christosbodinas/mealplannerapp:latest
+    image: ghcr.io/christosbodinas/mealplannerapp:latest
+    build: .
     environment:
       # These override application.properties using relaxed binding.
       SPRING_DATASOURCE_URL: jdbc:mysql://app-db:3306/${APP_DB_NAME}
