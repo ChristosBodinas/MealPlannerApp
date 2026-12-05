@@ -94,7 +94,7 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}}
           SSH_HOST: ${{ secrets.SSH_HOST }}}
         run: |
-          ssh -i ~/.ssh/deploy_key "$SSH_USER@SSH_HOST" << 'EOF'
+          ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" << 'EOF'
             set -e
             cd /home/chrisb/MealPlannerApp
             git pull
