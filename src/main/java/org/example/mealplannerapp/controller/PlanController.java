@@ -1,5 +1,6 @@
 package org.example.mealplannerapp.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.example.mealplannerapp.dto.day.request.DayGoalsRequest;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Plans", description = "Create, edit, view, delete, search, and summarize plans.")
 @RestController
 @AllArgsConstructor
 public class PlanController {

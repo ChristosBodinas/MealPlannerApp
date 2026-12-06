@@ -1,5 +1,6 @@
 package org.example.mealplannerapp.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
 import org.example.mealplannerapp.dto.day.response.DaySummaryResponse;
 import org.example.mealplannerapp.dto.entry.response.listed.ListedEntryResponse;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@Tag(name = "Days", description = "View, clear, and summarize days.")
 @RestController
 @AllArgsConstructor
 public class DayController {

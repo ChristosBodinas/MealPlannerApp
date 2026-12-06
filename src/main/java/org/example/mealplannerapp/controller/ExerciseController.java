@@ -1,5 +1,6 @@
 package org.example.mealplannerapp.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.example.mealplannerapp.dto.exercise.request.ExerciseRequest;
@@ -18,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Exercises", description = "Create, edit, view, delete, and search exercises.")
 @RestController
 @AllArgsConstructor
 public class ExerciseController {

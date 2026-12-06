@@ -1,5 +1,6 @@
 package org.example.mealplannerapp.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.example.mealplannerapp.dto.entry.request.DuplicateEntryRequest;
@@ -15,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Entries", description = "Create, edit, view, and delete individual food or exercise entries.")
 @RestController
 @AllArgsConstructor
 public class EntryController {
