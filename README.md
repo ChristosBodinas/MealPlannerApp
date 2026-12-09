@@ -1,11 +1,17 @@
 # MealPlannerApp
 
+[![CI/CD](https://github.com/ChristosBodinas/MealPlannerApp/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/ChristosBodinas/MealPlannerApp/actions/workflows/ci-cd.yml)
+
 A REST API for planning meals and workouts.
+
+**Live demo:** [mealplanner.chrisbodinas.com/swagger-ui/index.html](https://mealplanner.chrisbodinas.com/swagger-ui/index.html)
+(see [Trying the Live Demo](#trying-the-live-demo))
 
 Users build a personal library of foods and exercises, organize them into plans spanning multiple days,
 and get nutritional targets, total monetary costs, and shopping lists calculated automatically.
 
-Built with Java 25, Spring Boot 4.1, MySQL 9.7, and OAuth2 (JWT).
+Built with Java 25, Spring Boot 4.1, MySQL 9.7, and OAuth2 (JWT) via Keycloak. Deployed with Docker Compose behind
+Caddy, with a GitHub Actions pipeline that tests, builds, and deploys every push to `main`.
 
 ## Features
 
@@ -20,17 +26,34 @@ Built with Java 25, Spring Boot 4.1, MySQL 9.7, and OAuth2 (JWT).
 
 ## Tech Stack
 
-| Area        | Technology                                             |
-|-------------|--------------------------------------------------------|
-| Language    | Java 25                                                |
-| Framework   | Spring Boot 4.1 (Spring Web MVC)                       |
-| Persistence | Spring Data JPA, MySQL 9.7                             |
-| Security    | Spring Security, OAuth2 Resource Server                |
-| Validation  | Jakarta Bean Validation                                |
-| Mapping     | MapStruct                                              |
-| Monitoring  | Spring Boot Actuator                                   |
-| Testing     | Spring Boot Test, Spring Security Test, H2 (in-memory) |
-| Build       | Maven                                                  |
+| Area           | Technology                                             |
+|----------------|--------------------------------------------------------|
+| Language       | Java 25                                                |
+| Framework      | Spring Boot 4.1 (Spring Web MVC)                       |
+| Persistence    | Spring Data JPA, MySQL 9.7                             |
+| Migrations     | Flyway                                                 |
+| Security       | Spring Security, OAuth2 Resource Server                |
+| Auth provider  | Keycloak                                               |
+| Validation     | Jakarta Bean Validation                                |
+| Mapping        | MapStruct                                              |
+| API docs       | springdoc-openapi (Swagger UI)                         |
+| Monitoring     | Spring Boot Actuator                                   |
+| Testing        | Spring Boot Test, Spring Security Test, H2 (in-memory) |
+| Build          | Maven                                                  |
+| Infrastructure | Docker Compose, Caddy (reverse proxy, automatic HTTPS) |
+| CI/CD          | GitHub Actions, GitHub Container Registry              |
+
+## Trying the Live Demo
+
+The deployed API is documented with Swagger UI at
+[mealplanner.chrisbodinas.com/swagger-ui/index.html](https://mealplanner.chrisbodinas.com/swagger-ui/index.html).
+
+1. Click **Authorize**, then sign in through Keycloak. If you don't have an account yet, click **Register** on the
+   login page to create one.
+2. Expand any endpoint and click **Try it out** to send a request as your user.
+
+Your account is created in the app on your first authenticated request. Every user only sees their own data, so you
+can create, edit, and delete freely.
 
 ## Getting Started
 
@@ -63,7 +86,7 @@ The app reads its settings from these environment variables:
    cd MealPlannerApp
    ```
 
-2. Create an empty database. The app creates the tables itself on first start.
+2. Create an empty database. Flyway applies the schema migrations automatically on first start.
 
    ```sql
    CREATE DATABASE mealplanner;
@@ -175,6 +198,12 @@ the API will reject it with a 401.
 The password grant is fine for local development and testing. A production setup would use the authorization code flow
 with PKCE instead.
 
+### Using Swagger UI instead
+
+Swagger UI is available at `http://localhost:8080/swagger-ui/index.html` and has its own Keycloak login, through a
+separate public client. Click **Authorize**, sign in with your Keycloak user, and you can call the endpoints from the
+browser without requesting tokens by hand.
+
 ### Requirements for other providers
 
 - Issues signed JWTs, with a reachable issuer URI or JWK set.
@@ -255,11 +284,34 @@ All search endpoints accept the following query parameters:
 | `DELETE` | `/entries/{entryId}`          | Delete an entry.                                                     |
 | `GET`    | `/entries/{entryId}`          | Retrieve a single entry, along with its referenced food or exercise. |
 
+## Deployment
+
+The app runs on a VPS as a Docker Compose stack, with Caddy as a reverse proxy that terminates HTTPS.
+
+```mermaid
+flowchart LR
+    Client -->|HTTPS| Caddy
+    Caddy -->|mealplanner.chrisbodinas.com| App[Spring Boot app]
+    Caddy -->|auth.chrisbodinas.com| Keycloak
+    App --> AppDB[(MySQL: app data)]
+    Keycloak --> KcDB[(MySQL: Keycloak data)]
+    App -.->|JWT signing keys| Keycloak
+```
+
+Every push to `main` runs a GitHub Actions pipeline:
+
+1. **Test**: runs the full test suite with Maven.
+2. **Build and push**: builds the Docker image and publishes it to GitHub Container Registry, tagged `latest` and with
+   the commit SHA.
+3. **Deploy**: connects to the VPS over SSH, pulls the new image, and restarts the app container.
+
+A failure at any stage stops the pipeline, so only tested code is deployed. Secrets stay in a `.env` file on the server
+and are never part of the image or the repository.
+
 ## Roadmap
 
-- Hosted API documentation (e.g. a static OpenAPI page) for easier demonstration of features.
-- Endpoint that lets the user manually redistribute nutritional targets across a plan's days as they see fit. (e.g. have
-  some days with more calories than others)
+- Integration testing.
+- Implementation of ProblemDetail instead of ResponseEntity for exception handling.
 - Endpoint that allows the user to reorder the entries in a given day, including across different categories.
 - Integration of external food database so there's less need to manually define each food.
 
@@ -275,7 +327,8 @@ All search endpoints accept the following query parameters:
 
 Tests use their own configuration in `src/test/resources/application.properties` and run against an in-memory H2
 database, so they don't need MySQL, Keycloak, or the environment variables from [Configuration](#configuration).
-Reports are written to `target/surefire-reports`.
+Reports are written to `target/surefire-reports`. The suite also runs automatically on every push to `main`, as the first
+stage of the [CI/CD pipeline](#deployment).
 
 The suite covers most repository methods and the service layer. Service tests run against the real MapStruct mappers
 instead of mocks, so they exercise the entity-to-DTO mapping as well as the business logic. Controllers and the security
@@ -283,6 +336,6 @@ configuration are not covered yet.
 
 ## Known Limitations
 
-- The app currently lacks proper user registration. New users are automatically added to the database using their
-  Keycloak credentials.
 - The app currently offers no way to delete a user account.
+- Deleting a user in Keycloak doesn't delete their account or data in the app. The app only learns about users from
+  their access tokens, so it isn't notified when Keycloak removes one.
